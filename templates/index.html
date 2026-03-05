@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stensul RAG · Research Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #16161f;
+    --border: #22222e;
+    --accent: #7c6af7;
+    --accent2: #e05fff;
+    --green: #00e5a0;
+    --yellow: #f5c842;
+    --text: #e8e8f0;
+    --muted: #5a5a72;
+    --dim: #30303f;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid background ─────────────────────── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,247,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Header ──────────────────────────────── */
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 28px 40px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(10,10,15,.8);
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.3px;
+  }
+
+  .logo-text span {
+    color: var(--accent);
+  }
+
+  .header-meta {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 10px;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+
+  .pill-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: .4; }
+  }
+
+  /* ── Layout ──────────────────────────────── */
+  .layout {
+    position: relative;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 0;
+    height: calc(100vh - 73px);
+  }
+
+  /* ── Main panel ──────────────────────────── */
+  .main-panel {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  /* ── Messages ────────────────────────────── */
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 32px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+
+  /* Empty state */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    opacity: .5;
+    text-align: center;
+  }
+
+  .empty-icon {
+    font-size: 48px;
+    filter: grayscale(1);
+  }
+
+  .empty-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .empty-sub {
+    font-size: 12px;
+    color: var(--muted);
+    max-width: 280px;
+    line-height: 1.7;
+  }
+
+  .suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .suggestion-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    text-align: left;
+    transition: all .2s;
+    opacity: .7;
+  }
+
+  .suggestion-btn:hover {
+    border-color: var(--accent);
+    opacity: 1;
+    background: var(--surface2);
+    transform: translateX(4px);
+  }
+
+  /* Messages */
+  .msg {
+    display: flex;
+    gap: 14px;
+    animation: fadeUp .3s ease;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-avatar {
+    width: 32px; height: 32px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .msg.user .msg-avatar {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+  }
+
+  .msg.assistant .msg-avatar {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+  }
+
+  .msg-body { flex: 1; min-width: 0; }
+
+  .msg-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+  }
+
+  .msg-time {
+    font-size: 10px;
+    color: var(--dim);
+  }
+
+  .msg-text {
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--text);
+    word-break: break-word;
+  }
+
+  .msg.user .msg-text {
+    color: #c8c8e8;
+  }
+
+  /* Sources tags */
+  .sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .source-tag {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: rgba(124,106,247,.12);
+    border: 1px solid rgba(124,106,247,.25);
+    font-size: 10px;
+    color: var(--accent);
+  }
+
+  /* Meta row */
+  .msg-footer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+  }
+
+  .latency-badge {
+    font-size: 10px;
+    color: var(--green);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .trace-badge {
+    font-size: 10px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Loading */
+  .loading-dots {
+    display: flex;
+    gap: 5px;
+    padding: 4px 0;
+  }
+
+  .loading-dots span {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: bounce .8s infinite;
+  }
+
+  .loading-dots span:nth-child(2) { animation-delay: .15s; }
+  .loading-dots span:nth-child(3) { animation-delay: .3s; }
+
+  @keyframes bounce {
+    0%,100% { transform: translateY(0); opacity: .4; }
+    50% { transform: translateY(-6px); opacity: 1; }
+  }
+
+  /* ── Input bar ───────────────────────────── */
+  .input-bar {
+    padding: 20px 40px 28px;
+    border-top: 1px solid var(--border);
+    background: rgba(10,10,15,.6);
+    backdrop-filter: blur(8px);
+  }
+
+  .input-wrap {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    transition: border-color .2s;
+  }
+
+  .input-wrap:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,106,247,.1);
+  }
+
+  textarea {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: none;
+    max-height: 120px;
+    min-height: 20px;
+  }
+
+  textarea::placeholder { color: var(--muted); }
+
+  .send-btn {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    background: var(--accent);
+    border: none;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: all .15s;
+    color: white;
+    font-size: 14px;
+  }
+
+  .send-btn:hover { background: #6b5be0; transform: scale(1.05); }
+  .send-btn:active { transform: scale(.95); }
+  .send-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+  .input-hint {
+    margin-top: 8px;
+    font-size: 10px;
+    color: var(--muted);
+    padding: 0 4px;
+  }
+
+  /* ── Right panel ─────────────────────────── */
+  .side-panel {
+    overflow-y: auto;
+    background: var(--surface);
+  }
+
+  .side-panel::-webkit-scrollbar { width: 4px; }
+  .side-panel::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+
+  .side-section {
+    padding: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .side-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .side-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Config rows */
+  .config-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(34,34,46,.6);
+    font-size: 11px;
+  }
+
+  .config-row:last-child { border-bottom: none; }
+
+  .config-key { color: var(--muted); }
+  .config-val {
+    color: var(--accent);
+    font-weight: 500;
+    max-width: 140px;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Chunks */
+  .chunk-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 8px;
+    font-size: 11px;
+    animation: fadeUp .3s ease;
+  }
+
+  .chunk-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .chunk-source {
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .chunk-score {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(0,229,160,.1);
+    color: var(--green);
+    border: 1px solid rgba(0,229,160,.2);
+  }
+
+  .chunk-text {
+    color: var(--muted);
+    line-height: 1.6;
+    font-size: 10px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .empty-chunks {
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+    padding: 20px 0;
+    opacity: .5;
+  }
+
+  /* Stats */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .stat-label {
+    font-size: 9px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-top: 3px;
+  }
+
+  /* Error state */
+  .error-msg {
+    background: rgba(239,68,68,.1);
+    border: 1px solid rgba(239,68,68,.3);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 12px;
+    color: #f87171;
+    margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🔍</div>
+    <div class="logo-text">Stensul<span>RAG</span></div>
+  </div>
+  <div class="header-meta">
+    <div class="pill">
+      <div class="pill-dot"></div>
+      <span>System Online</span>
+    </div>
+    <span>JPM Research Corpus</span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- Main chat panel -->
+  <div class="main-panel">
+    <div class="messages" id="messages">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">📊</div>
+        <div class="empty-title">Ask about the documents</div>
+        <div class="empty-sub">Query the JPMorgan research corpus using RAG-powered retrieval and LLM generation.</div>
+        <div class="suggestions">
+          <button class="suggestion-btn" onclick="suggest(this)">→ What are the key macro themes in the JPM weekly outlook?</button>
+          <button class="suggestion-btn" onclick="suggest(this)">→ What credit calls did JPMorgan make for November 2025?</button>
+          <button class="suggestion-btn" onclick="suggest(this)">→ What does the daily monitor say about equity markets?</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <div class="input-wrap">
+        <textarea id="questionInput" placeholder="Ask a question about the documents..."
+          rows="1" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendQuestion()">➤</button>
+      </div>
+      <div class="input-hint">Enter to send · Shift+Enter for new line</div>
+    </div>
+  </div>
+
+  <!-- Right sidebar -->
+  <div class="side-panel">
+
+    <div class="side-section">
+      <div class="side-title">Session Stats</div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="statQueries">0</div>
+          <div class="stat-label">Queries</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statAvgLatency">—</div>
+          <div class="stat-label">Avg ms</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-section">
+      <div class="side-title">Config</div>
+      <div class="config-row">
+        <span class="config-key">model</span>
+        <span class="config-val" id="cfgModel">gpt-3.5-turbo</span>
+      </div>
+      <div class="config-row">
+        <span class="config-key">prompt</span>
+        <span class="config-val" id="cfgPrompt">v2</span>
+      </div>
+      <div class="config-row">
+        <span class="config-key">top_k</span>
+        <span class="config-val">3</span>
+      </div>
+      <div class="config-row">
+        <span class="config-key">langfuse</span>
+        <span class="config-val" style="color: var(--green)">✓ connected</span>
+      </div>
+      <div class="config-row">
+        <span class="config-key">mlflow</span>
+        <span class="config-val" style="color: var(--green)">✓ tracking</span>
+      </div>
+    </div>
+
+    <div class="side-section">
+      <div class="side-title">Retrieved Chunks</div>
+      <div id="chunksContainer">
+        <div class="empty-chunks">Chunks appear after each query</div>
+      </div>
+    </div>
+
+    <div class="side-section">
+      <div class="side-title">Last Trace</div>
+      <div id="traceContainer">
+        <div class="config-row">
+          <span class="config-key">trace_id</span>
+          <span class="config-val" id="lastTraceId">—</span>
+        </div>
+        <div class="config-row">
+          <span class="config-key">latency</span>
+          <span class="config-val" id="lastLatency">—</span>
+        </div>
+        <div class="config-row">
+          <span class="config-key">sources</span>
+          <span class="config-val" id="lastSources">—</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  let queryCount = 0;
+  let totalLatency = 0;
+
+  function suggest(btn) {
+    const q = btn.textContent.replace(/^→\s*/, '');
+    document.getElementById('questionInput').value = q;
+    document.getElementById('questionInput').focus();
+  }
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendQuestion();
+    }
+  }
+
+  function now() {
+    return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  }
+
+  function appendMessage(role, content, meta = {}) {
+    const container = document.getElementById('messages');
+    const empty = document.getElementById('emptyState');
+    if (empty) empty.remove();
+
+    const div = document.createElement('div');
+    div.className = `msg ${role}`;
+
+    const avatar = role === 'user' ? '👤' : '🤖';
+    const label = role === 'user' ? 'You' : 'RAG Assistant';
+
+    let footerHtml = '';
+    if (meta.latency_ms) {
+      footerHtml += `<span class="latency-badge">⚡ ${meta.latency_ms}ms</span>`;
+    }
+    if (meta.trace_id) {
+      footerHtml += `<span class="trace-badge">trace: ${meta.trace_id.slice(0,8)}…</span>`;
+    }
+
+    let sourcesHtml = '';
+    if (meta.sources && meta.sources.length) {
+      sourcesHtml = '<div class="sources">' +
+        meta.sources.map(s => `<span class="source-tag">📄 ${s}</span>`).join('') +
+        '</div>';
+    }
+
+    div.innerHTML = `
+      <div class="msg-avatar">${avatar}</div>
+      <div class="msg-body">
+        <div class="msg-meta">
+          <span>${label}</span>
+          <span class="msg-time">${now()}</span>
+        </div>
+        <div class="msg-text">${escapeHtml(content)}</div>
+        ${sourcesHtml}
+        ${footerHtml ? `<div class="msg-footer">${footerHtml}</div>` : ''}
+      </div>
+    `;
+
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    return div;
+  }
+
+  function appendLoading() {
+    const container = document.getElementById('messages');
+    const empty = document.getElementById('emptyState');
+    if (empty) empty.remove();
+
+    const div = document.createElement('div');
+    div.className = 'msg assistant';
+    div.id = 'loadingMsg';
+    div.innerHTML = `
+      <div class="msg-avatar">🤖</div>
+      <div class="msg-body">
+        <div class="msg-meta"><span>RAG Assistant</span></div>
+        <div class="loading-dots"><span></span><span></span><span></span></div>
+      </div>
+    `;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function updateChunks(chunks) {
+    const container = document.getElementById('chunksContainer');
+    if (!chunks || !chunks.length) return;
+    container.innerHTML = chunks.map(c => `
+      <div class="chunk-card">
+        <div class="chunk-header">
+          <span class="chunk-source">📄 ${c.source}</span>
+          <span class="chunk-score">${c.score.toFixed(3)}</span>
+        </div>
+        <div class="chunk-text">${escapeHtml(c.preview)}</div>
+      </div>
+    `).join('');
+  }
+
+  function updateTrace(data) {
+    document.getElementById('lastTraceId').textContent = data.trace_id ? data.trace_id.slice(0,12)+'…' : '—';
+    document.getElementById('lastLatency').textContent = data.latency_ms ? data.latency_ms + 'ms' : '—';
+    document.getElementById('lastSources').textContent = data.sources ? data.sources.join(', ') : '—';
+    if (data.prompt_version) {
+      document.getElementById('cfgPrompt').textContent = data.prompt_version;
+    }
+  }
+
+  function updateStats(latency) {
+    queryCount++;
+    totalLatency += latency;
+    document.getElementById('statQueries').textContent = queryCount;
+    document.getElementById('statAvgLatency').textContent = Math.round(totalLatency / queryCount);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+              .replace(/\n/g,'<br>');
+  }
+
+  async function sendQuestion() {
+    const input = document.getElementById('questionInput');
+    const btn = document.getElementById('sendBtn');
+    const question = input.value.trim();
+    if (!question) return;
+
+    input.value = '';
+    input.style.height = 'auto';
+    btn.disabled = true;
+
+    appendMessage('user', question);
+    appendLoading();
+
+    try {
+      const res = await fetch('/api/ask', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ question }),
+      });
+
+      const data = await res.json();
+      document.getElementById('loadingMsg')?.remove();
+
+      if (data.error) {
+        appendMessage('assistant', '');
+        document.querySelector('.msg.assistant:last-child .msg-text').innerHTML =
+          `<div class="error-msg">⚠ ${escapeHtml(data.error)}</div>`;
+      } else {
+        appendMessage('assistant', data.answer, {
+          latency_ms: data.latency_ms,
+          trace_id: data.trace_id,
+          sources: data.sources,
+        });
+        updateChunks(data.chunks);
+        updateTrace(data);
+        updateStats(data.latency_ms);
+      }
+    } catch (err) {
+      document.getElementById('loadingMsg')?.remove();
+      appendMessage('assistant', `Connection error: ${err.message}`);
+    }
+
+    btn.disabled = false;
+    input.focus();
+  }
+</script>
+</body>
+</html>
