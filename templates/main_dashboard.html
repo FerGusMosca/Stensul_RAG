@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="/static/css/dashboard.css?v={{ version }}">
+{% endblock %}
+
+{% block content %}
+
+<!-- HERO STRIP -->
+<div class="hero-strip">
+    <div class="hero-strip-content">
+        <p class="hero-eyebrow">Buenos días —</p>
+        <h1 class="hero-heading">Mercado <em>inmobiliario</em><br>CABA en tiempo real</h1>
+    </div>
+    <div class="hero-strip-bg"></div>
+</div>
+
+<!-- KPI CARDS -->
+<section class="kpi-grid">
+    <div class="kpi-card" style="--delay: 0ms">
+        <div class="kpi-label">Propiedades activas</div>
+        <div class="kpi-value" data-target="0">0</div>
+        <div class="kpi-sub">publicaciones cargadas</div>
+        <div class="kpi-accent"></div>
+    </div>
+    <div class="kpi-card" style="--delay: 80ms">
+        <div class="kpi-label">Precio promedio m²</div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-sub">USD · CABA</div>
+        <div class="kpi-accent"></div>
+    </div>
+    <div class="kpi-card" style="--delay: 160ms">
+        <div class="kpi-label">Barrio más activo</div>
+        <div class="kpi-value kpi-value--sm">—</div>
+        <div class="kpi-sub">por volumen de publicaciones</div>
+        <div class="kpi-accent"></div>
+    </div>
+    <div class="kpi-card" style="--delay: 240ms">
+        <div class="kpi-label">Consultas IA hoy</div>
+        <div class="kpi-value" data-target="0">0</div>
+        <div class="kpi-sub">búsquedas procesadas</div>
+        <div class="kpi-accent"></div>
+    </div>
+</section>
+
+<!-- CONTENT GRID -->
+<section class="content-grid">
+
+    <!-- CHATBOT PREVIEW -->
+    <div class="panel panel--chat">
+        <div class="panel-header">
+            <span class="panel-title">Búsqueda con IA</span>
+            <span class="panel-tag">Beta</span>
+        </div>
+        <div class="chat-preview">
+            <div class="chat-bubble chat-bubble--bot">
+                <span class="chat-avatar">TC</span>
+                <div class="chat-text">Hola. Podés preguntarme sobre precios, barrios o tipos de propiedad en CABA.</div>
+            </div>
+            <div class="chat-examples">
+                <button class="chat-example-btn" onclick="goToSearch(this)">💬 Precio promedio 2 ambientes en Recoleta</button>
+                <button class="chat-example-btn" onclick="goToSearch(this)">💬 Mejor relación precio/m² cerca del subte D</button>
+                <button class="chat-example-btn" onclick="goToSearch(this)">💬 Departamentos con amenities en Palermo</button>
+            </div>
+            <a href="/search" class="btn-primary">Abrir buscador IA →</a>
+        </div>
+    </div>
+
+    <!-- BARRIOS -->
+    <div class="panel panel--barrios">
+        <div class="panel-header">
+            <span class="panel-title">Barrios indexados</span>
+        </div>
+        <div class="barrios-list" id="barriosList">
+            <div class="barrio-empty">Sin datos aún.<br>Cargá propiedades para ver el mapa de barrios.</div>
+        </div>
+    </div>
+
+    <!-- ACTIVIDAD RECIENTE -->
+    <div class="panel panel--actividad">
+        <div class="panel-header">
+            <span class="panel-title">Últimas propiedades cargadas</span>
+        </div>
+        <div class="actividad-list" id="actividadList">
+            <div class="actividad-empty">
+                <div class="empty-icon">🏢</div>
+                <p>Todavía no hay propiedades cargadas.<br>Ejecutá el script de carga para empezar.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- TIPO DE PROPIEDAD -->
+    <div class="panel panel--tipos">
+        <div class="panel-header">
+            <span class="panel-title">Distribución por tipo</span>
+        </div>
+        <div class="tipos-list">
+            <div class="tipo-row">
+                <span class="tipo-label">Departamentos</span>
+                <div class="tipo-bar-wrap"><div class="tipo-bar" style="width: 0%"></div></div>
+                <span class="tipo-pct">—</span>
+            </div>
+            <div class="tipo-row">
+                <span class="tipo-label">PH</span>
+                <div class="tipo-bar-wrap"><div class="tipo-bar" style="width: 0%"></div></div>
+                <span class="tipo-pct">—</span>
+            </div>
+            <div class="tipo-row">
+                <span class="tipo-label">Casas</span>
+                <div class="tipo-bar-wrap"><div class="tipo-bar" style="width: 0%"></div></div>
+                <span class="tipo-pct">—</span>
+            </div>
+            <div class="tipo-row">
+                <span class="tipo-label">Locales</span>
+                <div class="tipo-bar-wrap"><div class="tipo-bar" style="width: 0%"></div></div>
+                <span class="tipo-pct">—</span>
+            </div>
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/dashboard.js?v={{ version }}"></script>
+{% endblock %}
