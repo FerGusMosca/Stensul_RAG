@@ -18,6 +18,10 @@ Thumbs.db
 .idea/
 .vscode/
 
+# Stensul RAG específico
+faiss_index/
+__pycache__/
+
 # datos locales / artefactos
 vectorstores/
 exports/
@@ -26,7 +30,6 @@ data/documents/
 *.pkl
 
 # ⛔ secretos / credenciales
-config/*.json
 config/token.json
 config/deploy_config/
 *.pem
@@ -34,7 +37,6 @@ config/deploy_config/
 *.p8
 *.key
 *credentials*.json
--e "config/*.json\n.env\nvectorstores/\nexports/\ndata/documents/"
 
 # Cachés y checkpoints
 *.checkpoint
